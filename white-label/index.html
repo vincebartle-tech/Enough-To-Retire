@@ -639,7 +639,7 @@
       <div class="card-header">
         <div class="page-tag">Firm Setup</div>
         <h1>Set Up Your Firm's Copy</h1>
-        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v40.</p>
+        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v41.</p>
       </div>
       <div class="card-body">
         <h2>Your firm</h2>
@@ -665,6 +665,7 @@
         <p class="locked">Comments are from your firm, not the app's maker. For planning purposes only; not financial, tax, or actuarial advice.</p>
         <p class="msg" id="b_msg" hidden></p>
         <button class="btn" id="b_preview" type="button" style="background:var(--gold);border-color:var(--gold);margin-top:16px;">Save &amp; Preview As A Client</button>
+        <label class="field" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;cursor:pointer;"><input type="checkbox" id="b_inclNums" checked style="width:auto;margin-top:3px;"><span><b>Include the client&rsquo;s numbers</b><span class="hint" style="display:block;">The numbers last entered on the inputs page go into the link, so the client opens it already filled in. They can change them.</span></span></label>
         <button class="btn" id="b_link" type="button">Create Client Link</button>
         <div class="link-box" id="b_linkBox" hidden>
           <textarea id="b_linkOut" readonly aria-label="Client link"></textarea>
@@ -773,8 +774,31 @@ function clientLink(b){
   if(Object.keys(changed).length) o.m = changed;
   let h = WL_HOME + '#b=' + b64u(JSON.stringify(o));
   if(b.logo) h += '&l=' + b.logo.split(',')[1].replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const nums = linkNums(); if(nums) h += '&v=' + b64u(JSON.stringify(nums));
   return h;
 }
+// v41: the client's numbers can ride along in the client link
+const NUM_FIELDS = ['currentAge','retireAge','ssIncome','ssAge','otherIncome','expenses','assets','monthlyAdd','earningsRate','inflationRate','taxRate'];
+function cleanNums(d){
+  if(!d || typeof d !== 'object') return null;
+  const out = {}; let any = false;
+  NUM_FIELDS.forEach(k=>{ const v = String(d[k]==null?'':d[k]).trim(); if(v && /^[0-9.,$%\s-]{1,20}$/.test(v)){ out[k]=v; any=true; } });
+  if(d.sex==='male'||d.sex==='female'){ out.sex=d.sex; any=true; }
+  return any ? out : null;
+}
+function linkNums(){
+  const cb = document.getElementById('b_inclNums'); if(!cb || !cb.checked) return null;
+  try{ return cleanNums(JSON.parse(localStorage.getItem('etr-inputs-v1') || 'null')); }catch(e){ return null; }
+}
+// When a client opens a link with numbers, fill them in once; after that the client's own changes are kept.
+(function applyLinkNums(){
+  try{
+    const raw = new URLSearchParams(location.hash.slice(1)).get('v');
+    if(!raw || localStorage.getItem('etr-link-nums') === raw) return;
+    const nums = cleanNums(JSON.parse(unb64u(raw)));
+    if(nums){ localStorage.setItem('etr-inputs-v1', JSON.stringify(nums)); localStorage.setItem('etr-link-nums', raw); }
+  }catch(e){}
+})();
 function brandFromHash(){
   try{
     const p = new URLSearchParams(location.hash.slice(1));
