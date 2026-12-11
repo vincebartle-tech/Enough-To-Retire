@@ -387,7 +387,7 @@
           </div>
           <div class="field">
             <div class="lbl-row"><label for="retireAge">Retirement Age</label><button type="button" class="info-btn" data-info="info-retireAge" aria-label="Explain Retirement Age" aria-expanded="false">i</button></div>
-            <div class="info-box" id="info-retireAge">The age that you plan to retire (best is the younger spouse’s age if a couple).</div>
+            <div class="info-box" id="info-retireAge">The age that you plan to retire (best is the younger spouse’s age if a couple). Already retired? Enter your current age (or leave blank) and the app starts from today.</div>
             <input type="number" id="retireAge" value="" min="18" max="99">
           </div>
         </div>
@@ -409,7 +409,7 @@
             <input type="number" id="ssIncome" value="" min="0" step="50">
             <p class="hint">Monthly, when benefits start</p>
             <button type="button" class="link-btn le-link" id="ssAgeLink" data-info="info-ssAge" aria-expanded="false">SS start age . . .</button>
-            <div class="info-box le-box" id="info-ssAge">Optional. The age you plan to start taking Social Security (62&ndash;70). Leave blank and the app assumes it starts at your Retirement Age. Enter the monthly benefit for that start age above.
+            <div class="info-box le-box" id="info-ssAge">Optional. The age you plan to start taking Social Security (62&ndash;70). Leave blank and the app assumes it starts at your Retirement Age. Already collecting? Leave it blank and enter your current monthly benefit. Enter the monthly benefit for that start age above.
               <input type="number" id="ssAge" value="" min="62" max="70" step="1" placeholder="Retirement Age" style="margin-top:8px;">
             </div>
           </div>
@@ -639,7 +639,7 @@
       <div class="card-header">
         <div class="page-tag">Firm Setup</div>
         <h1>Set Up Your Firm's Copy</h1>
-        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v41.</p>
+        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v42.</p>
       </div>
       <div class="card-body">
         <h2>Your firm</h2>
@@ -1107,7 +1107,7 @@ document.querySelectorAll('#sexSeg button').forEach(btn=>{
 function readInputs(){
   const num = id => parseFloat(document.getElementById(id).value);
   const currentAge = num('currentAge');
-  const retireAge = num('retireAge');
+  const retireAgeRaw = num('retireAge');
   const ssIncome = num('ssIncome') || 0;
   const ssAgeRaw = num('ssAge'); // v40: optional; blank = starts at retirement age
   const otherIncome = num('otherIncome') || 0;
@@ -1125,11 +1125,16 @@ function readInputs(){
     errEl.style.display = 'block';
     return null;
   }
-  errEl.textContent = 'Please check your inputs — retirement age must be greater than current age.';
-  if(!(currentAge >= 0) || !(retireAge > currentAge)){
+  errEl.textContent = 'Please enter your current age.';
+  if(!(currentAge >= 0)){
     errEl.style.display = 'block';
     return null;
   }
+  // v42: already retired — a blank retirement age, or one at or below current age,
+  // means retirement starts today (life expectancy and months measured from now).
+  const enteredRetireAge = retireAgeRaw === retireAgeRaw ? retireAgeRaw : null;
+  const alreadyRetired = enteredRetireAge === null || enteredRetireAge <= currentAge;
+  const retireAge = alreadyRetired ? currentAge : enteredRetireAge;
   // v31: sensible limits
   if(currentAge < 18 || retireAge > 100){
     errEl.textContent = 'Please enter a current age of 18 or more and a retirement age of 100 or less.';
@@ -1149,7 +1154,7 @@ function readInputs(){
   const ssAgeSet = ssAgeRaw === ssAgeRaw ? ssAgeRaw : null;
   const ssStart = ssAgeSet === null ? retireAge : Math.max(ssAgeSet, retireAge);
   errEl.style.display = 'none';
-  return {currentAge, retireAge, ssAgeSet, ssStart, ssIncome, otherIncome, expenses, currentAssets, monthlyAdd, annualRate, inflationRate, colaRate, taxRate, sex};
+  return {currentAge, retireAge, alreadyRetired, ssAgeSet, ssStart, ssIncome, otherIncome, expenses, currentAssets, monthlyAdd, annualRate, inflationRate, colaRate, taxRate, sex};
 }
 
 // Each Calculate with new numbers is one "iteration"; 2 are free, then the $3.99 unlock
@@ -1434,7 +1439,7 @@ function renderDetailPages(st){
   // Page 1: inputs & results summary
   const pctTxt = v => v + '%';
   const inRows = [
-    ['Current Age', st.currentAge], ['Retirement Age', st.retireAge], ['Sex', sex === 'male' ? 'Male' : 'Female'],
+    ['Current Age', st.currentAge], ['Retirement Age', st.alreadyRetired ? st.retireAge + ' (already retired)' : st.retireAge], ['Sex', sex === 'male' ? 'Male' : 'Female'],
     ['Social Security / Mo', fmtMoney(st.ssIncome)], ['Social Security Start Age', st.ssAgeSet === null ? st.retireAge + ' (retirement age)' : st.ssStart], ['Other Income / Mo', fmtMoney(st.otherIncome)],
     ['Monthly Expenses', fmtMoney(st.expenses)], ['Current Invested Assets', fmtMoney(st.currentAssets)], ['Monthly Addition To Assets', fmtMoney(st.monthlyAdd)],
     ['Earnings Rate', pctTxt(st.annualRate)], ['Inflation Rate', pctTxt(st.inflationRate)], ['Social Security COLA (built in)', pctTxt(st.colaRate)], ['Tax Rate On Withdrawals', pctTxt(st.taxRate || 0)]
