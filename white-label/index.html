@@ -535,7 +535,7 @@
                 <div style="background:var(--pos);">To Charity<b id="lgCha">—</b></div>
               </div>
             </div>
-            <button class="btn secondary" id="lgLockBtn" type="button" hidden>Split between family &amp; charity &mdash; <span class="price-inline">$3.99</span></button>
+            <button class="btn secondary" id="lgLockBtn" type="button" hidden>Split between family &amp; charity &mdash; <span class="price-inline">$3.50</span></button>
             <p style="margin-top:8px;font-size:11px;">Before estate taxes, final expenses and long-term care costs.</p>
           </div>
 
@@ -546,7 +546,7 @@
           <div id="firmNotes"></div>
           <button class="btn" id="graphsBtn" type="button">See Graphs</button>
           <button class="btn secondary" id="printSumBtn" type="button" hidden>Print Report</button>
-          <p class="lock-note" id="lockNote">Graphs and printing come with unlimited &ldquo;What If&rdquo; analysis &mdash; <span class="price-inline">$3.99</span></p>
+          <p class="lock-note" id="lockNote">Graphs and printing come with unlimited &ldquo;What If&rdquo; analysis &mdash; <span class="price-inline">$3.50</span></p>
           <button class="btn secondary" id="editBtn" type="button">Change Inputs (What If?)</button>
         </div>
       </div>
@@ -639,7 +639,7 @@
       <div class="card-header">
         <div class="page-tag">Firm Setup</div>
         <h1>Set Up Your Firm's Copy</h1>
-        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v42.</p>
+        <p>A few minutes, once. Then send your clients one link. Based on Enough To Retire? v43.</p>
       </div>
       <div class="card-body">
         <h2>Your firm</h2>
@@ -680,7 +680,7 @@
   <div class="screen" id="screen-unlock">
     <div class="card">
       <div class="card-header">
-        <h1>Unlimited &ldquo;What If&rdquo; Analysis &mdash; <span id="priceLabel">$3.99</span></h1>
+        <h1>Unlimited &ldquo;What If&rdquo; Analysis &mdash; <span id="priceLabel">$3.50</span></h1>
         <p id="unlockSub">You've used your 2 free scenarios. Unlock once for unlimited use.</p>
       </div>
       <div class="card-body">
@@ -690,7 +690,7 @@
           <li><b>3</b><div>Printouts<span>Your inputs &amp; results page, then all graphs &mdash; one side per sheet</span></div></li>
         </ul>
         <div class="scenario" id="unlockWhy" hidden></div>
-        <button class="btn" id="buyBtn" type="button">Unlock for $3.99</button>
+        <button class="btn" id="buyBtn" type="button">Unlock for $3.50</button>
         <button class="btn secondary" id="restoreBtn" type="button">Restore Purchase</button>
         <p class="msg" id="buyMsg" hidden></p>
         <button class="btn secondary" id="previewBtn" type="button" hidden>Unlock for Testing (test mode)</button>
@@ -1157,7 +1157,7 @@ function readInputs(){
   return {currentAge, retireAge, alreadyRetired, ssAgeSet, ssStart, ssIncome, otherIncome, expenses, currentAssets, monthlyAdd, annualRate, inflationRate, colaRate, taxRate, sex};
 }
 
-// Each Calculate with new numbers is one "iteration"; 2 are free, then the $3.99 unlock
+// Each Calculate with new numbers is one "iteration"; 2 are free, then the $3.50 unlock
 // gives unlimited "What If" analysis.
 function runCalc(){
   const inp = readInputs();
@@ -1483,7 +1483,7 @@ function renderDetailPages(st){
 // The iPhone app wrapper supplies window.ETRStore = { purchase(): Promise<boolean>, restore(): Promise<boolean>, print(), priceLabel }
 // using Apple In-App Purchase (one-time, non-consumable product). Without it (web), purchase is not offered.
 // Price shown comes from the App Store (ETRStore.priceLabel) when the app supplies it.
-const PRICE_LABEL = (window.ETRStore && window.ETRStore.priceLabel) || '$3.99';
+const PRICE_LABEL = (window.ETRStore && window.ETRStore.priceLabel) || '$3.50';
 const K_UNLOCKED = 'etr-report-unlocked';
 const FREE_ITER = 2, K_USED = 'etr-free-iterations-used', K_LAST_SIG = 'etr-last-counted-inputs';
 let testUnlocked = false, pendingCalc = false, lastCountedSig = lsGet(K_LAST_SIG);
@@ -1491,6 +1491,22 @@ function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; 
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 const isUnlocked = () => true; // White label: the firm's license covers clients
 const freeUsed = () => parseInt(lsGet(K_USED) || '0', 10) || 0;
+
+// v43: web purchase through Stripe. Buy opens the Stripe payment link; after paying,
+// Stripe sends the buyer back here with ?session_id=cs_..., which unlocks this device/browser.
+const STRIPE_LINK = 'https://buy.stripe.com/5kQbJ30JM5Saa4qgPU4ko00';
+const K_RETURN = 'etr-return-to';
+(function(){
+  try{
+    const sid = new URLSearchParams(location.search).get('session_id') || '';
+    if(/^cs_/.test(sid)){
+      lsSet(K_UNLOCKED, '1');
+      const back = lsGet(K_RETURN); localStorage.removeItem(K_RETURN);
+      if(back && new URL(back).pathname !== location.pathname){ location.replace(back); return; }
+      history.replaceState(null, '', back || location.pathname);
+    }
+  }catch(e){}
+})();
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -1571,15 +1587,15 @@ document.getElementById('printGraphsBtn').addEventListener('click', ()=>{
 });
 document.getElementById('buyBtn').addEventListener('click', async ()=>{
   if(!window.ETRStore){
-    setMsg('In-app purchase works in the iPhone app.');
-    document.getElementById('previewBtn').hidden = false;
+    lsSet(K_RETURN, location.href);
+    location.href = STRIPE_LINK;
     return;
   }
   try{ if(await window.ETRStore.purchase()) onUnlocked(); else setMsg('Purchase was not completed.'); }
   catch(e){ setMsg('Purchase could not be completed. Please try again.'); }
 });
 document.getElementById('restoreBtn').addEventListener('click', async ()=>{
-  if(!window.ETRStore){ setMsg('Restore works in the iPhone app.'); return; }
+  if(!window.ETRStore){ setMsg('Paid on the web? Open the app on the same device and browser you paid with.'); return; }
   try{ if(await window.ETRStore.restore()) onUnlocked(); else setMsg('No earlier purchase found for this Apple ID.'); }
   catch(e){ setMsg('Restore could not be completed. Please try again.'); }
 });
